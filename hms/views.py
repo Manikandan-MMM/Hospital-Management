@@ -1,7 +1,9 @@
+import calendar
 import csv
+import math
 import secrets
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import wraps
 
 from django.conf import settings
@@ -11,9 +13,11 @@ from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncMonth
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
 from . import ai
@@ -67,48 +71,101 @@ def stock_status():
     return meds, expiring
 
 
+def with_payment(appts):
+    """Attach .paid: False if the patient has an unpaid invoice, True if all paid, None if no invoices."""
+    paid = {}
+    for pid, ok in Invoice.objects.filter(patient__in={a.patient_id for a in appts}).values_list('patient', 'paid'):
+        paid[pid] = paid.get(pid, True) and ok
+    for a in appts:
+        a.paid = paid.get(a.patient_id)
+    return appts
+
+
 @login_required
 def home(request):
     role = role_of(request.user)
     if role == PATIENT:
         return redirect('portal')
     today, now = timezone.localdate(), timezone.localtime()
-    appts = Appointment.objects.filter(date=today).select_related('patient', 'doctor__user')
-    if role == DOCTOR and doctor_of(request.user):
-        appts = appts.filter(doctor=doctor_of(request.user))
+    try:
+        day = parse_date(request.GET.get('day', '')) or today
+    except ValueError:  # well-formed but impossible date, e.g. 2026-02-30
+        day = today
+    mine = doctor_of(request.user) if role == DOCTOR else None
+    appts = Appointment.objects.filter(date=day).select_related('patient', 'doctor__user')
+    if mine:
+        appts = appts.filter(doctor=mine)
     if request.GET.get('format') == 'csv':
         resp = HttpResponse(content_type='text/csv')
-        resp['Content-Disposition'] = f'attachment; filename="appointments-{today}.csv"'
+        resp['Content-Disposition'] = f'attachment; filename="appointments-{day}.csv"'
         w = csv.writer(resp)
         w.writerow(['Time', 'Patient ID', 'Patient', 'Doctor', 'Reason', 'Status'])
         for a in appts:
             w.writerow([f'{a.time:%H:%M}', a.patient.mrn, a.patient.name, a.doctor, a.reason, a.get_status_display()])
-        audit(request, 'Exported today\'s appointments')
+        audit(request, f'Exported appointments for {day}')
         return resp
     appts = with_risk(appts)
+    if role in (ADMIN, NURSE):
+        with_payment(appts)
     booked = [a for a in appts if a.status == Appointment.BOOKED]
+    n_done = sum(a.status == 'done' for a in appts)
 
-    start = today - timedelta(days=13)
-    per_day = dict(Appointment.objects.filter(date__range=(start, today)).exclude(status='cancelled')
-                   .values_list('date').annotate(n=Count('id')))
-    days = [(start + timedelta(days=i), per_day.get(start + timedelta(days=i), 0)) for i in range(14)]
-    peak = max([n for _, n in days] + [4])
+    # Visit chart: last 14 days, or last 12 months.
+    visits = Appointment.objects.exclude(status='cancelled')
+    chart = 'months' if request.GET.get('chart') == 'months' else 'days'
+    if chart == 'months':
+        months = [date(today.year + (today.month - 1 - i) // 12, (today.month - 1 - i) % 12 + 1, 1)
+                  for i in range(11, -1, -1)]
+        per = dict(visits.filter(date__gte=months[0]).annotate(m=TruncMonth('date'))
+                   .values_list('m').annotate(n=Count('id')))
+        series = [(m, per.get(m, 0), f'{m:%b}') for m in months]
+    else:
+        start = today - timedelta(days=13)
+        per = dict(visits.filter(date__range=(start, today)).values_list('date').annotate(n=Count('id')))
+        series = [(d, per.get(d, 0), f'{d:%d}') for d in (start + timedelta(days=i) for i in range(14))]
+    peak = max([n for _, n, _ in series] + [4])
+    hours = Counter(t.hour for t in visits.filter(date__range=(today - timedelta(days=29), today))
+                    .values_list('time', flat=True))
+    h = max(range(23), key=lambda h: hours[h] + hours[h + 1]) if hours else None
+
+    # Slot gauge for the selected day: completed / still booked / free.
+    cap = sum(max(math.ceil((datetime.combine(day, d.end_time) - datetime.combine(day, d.start_time))
+                            / timedelta(minutes=d.slot_minutes)), 0)
+              for d in ([mine] if mine else Doctor.objects.all()))
+    n_free = max(cap - n_done - len(booked), 0)
+    total, acc, gauge = max(cap, n_done + len(booked)) or 1, 0, []
+    for cls, n in (('done', n_done), ('booked', len(booked)), ('free', n_free)):
+        if n:  # 3.5/7 leave room for the round line caps between segments
+            gauge.append({'c': cls, 'start': round(acc + 3.5, 1), 'len': round(max(n * 100 / total - 7, 0), 1)})
+            acc += n * 100 / total
+
+    weeks = calendar.Calendar().monthdatescalendar(day.year, day.month)
+    busy = visits.filter(date__range=(weeks[0][0], weeks[-1][-1]))
+    if mine:
+        busy = busy.filter(doctor=mine)
+    month1 = day.replace(day=1)
     load = list(Appointment.objects.filter(status='booked', date__range=(today, today + timedelta(days=6)))
                 .values('doctor__department__name').annotate(n=Count('id')).order_by('-n'))
     for d in load:
         d['pct'] = round(d['n'] * 100 / load[0]['n'])
+    booked7, waiting = sum(d['n'] for d in load), Waitlist.objects.count()
     labs = dict(LabTest.objects.exclude(status='done').values_list('status').annotate(n=Count('id')))
-    ctx = {'appts': appts, 'today': today, 'now': now, 'n_patients': Patient.objects.count(),
+    ctx = {'appts': appts, 'today': today, 'now': now, 'day': day, 'n_patients': Patient.objects.count(),
            'new_patients': Patient.objects.filter(created__date__gte=today - timedelta(days=6)).count(),
-           'done_today': sum(a.status == 'done' for a in appts),
+           'n_done': n_done, 'n_booked': len(booked), 'n_free': n_free, 'cap': cap, 'gauge': gauge,
+           'peak_hours': f'{h:02d}:00–{h + 2:02d}:00' if h is not None else None,
+           'weeks': weeks, 'busy': set(busy.values_list('date', flat=True)), 'chart': chart,
+           'prev_month': (month1 - timedelta(days=1)).replace(day=1),
+           'next_month': (month1 + timedelta(days=31)).replace(day=1),
+           'booked7': booked7, 'booked_pct': round(booked7 * 100 / (booked7 + waiting)) if booked7 + waiting else 0,
            'labs_ordered': labs.get('ordered', 0), 'labs_collected': labs.get('collected', 0),
            'pending_labs': sum(labs.values()),
            'radiology': LabTest.objects.filter(kind='radiology').exclude(status='done').count(),
            'expected_noshow': round(sum(a.risk for a in booked), 1),
            'at_risk': sorted((a for a in booked if a.risk >= .25), key=lambda a: -a.risk)[:4],
-           'bars': [{'d': d, 'n': n, 'h': round(n * 100 / peak)} for d, n in days],
-           'peak': peak, 'mid': peak // 2, 'n_window': sum(n for _, n in days), 'load': load,
-           'waiting': Waitlist.objects.count(), 'ai_on': bool(settings.GROQ_API_KEY)}
+           'bars': [{'d': d, 'n': n, 'label': lbl, 'h': round(n * 100 / peak)} for d, n, lbl in series],
+           'n_window': sum(n for _, n, _ in series), 'load': load,
+           'waiting': waiting, 'ai_on': bool(settings.GROQ_API_KEY)}
     if role in (ADMIN, NURSE):
         meds, expiring = stock_status()
         healthy = sum(not (m.low or m.expiring) for m in meds)
@@ -188,7 +245,10 @@ def appointment_list(request):
         date__gte=timezone.localdate() - timedelta(days=1))
     if role_of(request.user) == DOCTOR and doctor_of(request.user):
         qs = qs.filter(doctor=doctor_of(request.user))
-    return render(request, 'hms/appointment_list.html', {'appts': with_risk(qs[:200])})
+    appts = with_risk(qs[:200])
+    if role_of(request.user) in (ADMIN, NURSE):
+        with_payment(appts)
+    return render(request, 'hms/appointment_list.html', {'appts': appts})
 
 
 @roles(ADMIN, NURSE)

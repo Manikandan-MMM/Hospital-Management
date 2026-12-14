@@ -148,3 +148,14 @@ class HMSTests(TestCase):
         self.assertEqual(self.client.get(reverse('home') + '?format=csv')['Content-Type'], 'text/csv')
         self.assertEqual(self.client.get(reverse('pharmacy')).status_code, 200)
         self.assertEqual(self.client.get(reverse('scheduling')).status_code, 200)
+
+    def test_dashboard_day_picker_and_payment(self):
+        d = timezone.localdate() + timedelta(days=3)
+        Appointment.objects.create(patient=self.p1, doctor=self.doc, date=d, time=time(9, 0), reason='Cough')
+        Invoice.objects.create(patient=self.p1)  # unpaid
+        self.client.force_login(self.nurse)
+        r = self.client.get(reverse('home') + f'?day={d:%Y-%m-%d}&chart=months')
+        self.assertContains(r, 'Cough')
+        self.assertContains(r, 'Pending')
+        self.assertEqual(r.context['cap'], 16)  # 09:00-17:00 in 30-min slots
+        self.assertNotContains(self.client.get(reverse('home') + '?day=2026-02-30'), 'Cough')  # bad date -> today

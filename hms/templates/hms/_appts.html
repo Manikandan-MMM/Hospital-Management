@@ -1,14 +1,15 @@
 {% with role=request.user.profile.role|default:'admin' %}
-<table><tr><th>Time</th><th>Patient</th><th>Doctor</th><th>Reason</th><th>Status</th><th title="Predicted no-show probability">No-show risk</th><th></th></tr>
+<div class="tbl"><table><tr><th>Name</th><th>Doctor</th><th>Status</th><th>Date</th><th>Time</th><th title="Predicted no-show probability">No-show risk</th>{% if role == 'admin' or role == 'nurse' %}<th>Payment</th>{% endif %}<th></th></tr>
 {% for a in appts %}<tr>
-  <td class="mono">{{ a.date|date:"d M" }} {{ a.time|time:"H:i" }}</td>
-  <td><a href="{% url 'patient_detail' a.patient.pk %}">{{ a.patient.name }}</a></td>
-  <td>{{ a.doctor }}</td><td>{{ a.reason }}</td>
-  <td><span class="pill {% if a.status == 'done' %}ok{% elif a.status == 'booked' %}{% else %}bad{% endif %}">{{ a.get_status_display }}</span></td>
+  <td><a class="who" href="{% url 'patient_detail' a.patient.pk %}"><span class="tav">{{ a.patient.initials }}</span><span>{{ a.patient.name }}{% if a.reason %}<small>{{ a.reason }}</small>{% endif %}</span></a></td>
+  <td>{{ a.doctor }}</td>
+  <td><span class="pill {% if a.status == 'done' %}ok{% elif a.status == 'booked' %}info{% elif a.status == 'noshow' %}pink{% endif %}">{{ a.get_status_display }}</span></td>
+  <td class="num">{{ a.date|date:"M j" }}</td><td class="num">{{ a.time|time:"H:i" }}</td>
   <td>{% if a.status == 'booked' and a.risk is not None %}<span class="pill {% if a.risk >= .5 %}bad{% elif a.risk >= .25 %}warn{% endif %}">{% widthratio a.risk 1 100 %}%</span>{% endif %}</td>
-  <td>{% if a.status == 'booked' and role != 'lab' %}
-    <form method="post" style="display:inline" action="{% url 'appointment_status' a.pk 'done' %}">{% csrf_token %}<button class="btn sm ghost">Complete</button></form>
-    <form method="post" style="display:inline" action="{% url 'appointment_status' a.pk 'noshow' %}">{% csrf_token %}<button class="btn sm ghost">No-show</button></form>
-    <form method="post" style="display:inline" action="{% url 'appointment_status' a.pk 'cancelled' %}">{% csrf_token %}<button class="btn sm ghost">Cancel</button></form>{% endif %}</td>
-</tr>{% empty %}<tr><td colspan="7" class="sub">Nothing scheduled.</td></tr>{% endfor %}</table>
+  {% if role == 'admin' or role == 'nurse' %}<td>{% if a.paid is None %}<span class="sub">—</span>{% elif a.paid %}<span class="pay ok"><i>{% include 'hms/_icon.html' with i='check' %}</i>Paid</span>{% else %}<span class="pay"><i>{% include 'hms/_icon.html' with i='clock' %}</i>Pending</span>{% endif %}</td>{% endif %}
+  <td class="acts">{% if a.status == 'booked' and role != 'lab' %}
+    <form method="post" action="{% url 'appointment_status' a.pk 'done' %}">{% csrf_token %}<button class="btn sm ghost">Complete</button></form>
+    <form method="post" action="{% url 'appointment_status' a.pk 'noshow' %}">{% csrf_token %}<button class="btn sm ghost">No-show</button></form>
+    <form method="post" action="{% url 'appointment_status' a.pk 'cancelled' %}">{% csrf_token %}<button class="btn sm ghost">Cancel</button></form>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="8" class="sub">Nothing scheduled.</td></tr>{% endfor %}</table></div>
 {% endwith %}

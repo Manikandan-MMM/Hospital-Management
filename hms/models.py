@@ -73,6 +73,10 @@ class Patient(models.Model):
         t = timezone.localdate()
         return t.year - self.dob.year - ((t.month, t.day) < (self.dob.month, self.dob.day))
 
+    @property
+    def initials(self):
+        return ''.join(w[0] for w in self.name.split()[:2]).upper()
+
     def __str__(self):
         return f'{self.name} ({self.mrn})'
 

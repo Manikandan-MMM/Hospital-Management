@@ -2,7 +2,8 @@
 {% block bodyclass %}bare{% endblock %}
 {% block body %}
 <div class="login">
-  <aside><h1>Cadu<i>ceus</i></h1><p>Records, appointments, results, pharmacy and billing for one hospital, in one place.</p></aside>
+  <aside><span class="logo">{% include 'hms/_icon.html' with i='logo' %}</span>
+    <div><h1>Caduceus</h1><p>Records, appointments, results, pharmacy and billing for one hospital, in one place.</p></div></aside>
   <div class="f"><form method="post" class="stack">{% csrf_token %}
     <h2>Sign in</h2>
     {% if form.errors %}<div class="alert">Wrong username or password.</div>{% endif %}

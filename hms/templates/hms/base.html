@@ -2,31 +2,37 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}Caduceus{% endblock %}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'hms/app.css' %}"></head>
 <body class="{% block bodyclass %}{% endblock %}">
 {% block body %}
 {% with role=request.user.profile.role|default:'admin' name=request.resolver_match.url_name %}
-<nav class="rail">
-  <a class="brand" href="{% url 'home' %}">{% include 'hms/_icon.html' with i='pulse' %}<span>Cadu<i>ceus</i></span></a>
+<aside class="dark">
+<nav class="rail" aria-label="Main">
+  <a class="logo" href="{% url 'home' %}" aria-label="Caduceus home">{% include 'hms/_icon.html' with i='logo' %}</a>
   {% if role == 'patient' %}
-    <a class="nav on" href="{% url 'portal' %}">My health</a>
+    <a class="nav on" href="{% url 'portal' %}" aria-label="My health" aria-current="page">{% include 'hms/_icon.html' with i='heart' %}</a>
   {% else %}
-    <a class="nav {% if name == 'home' %}on{% endif %}" href="{% url 'home' %}">Today</a>
-    <a class="nav {% if 'patient' in name %}on{% endif %}" href="{% url 'patient_list' %}">Patients</a>
-    <a class="nav {% if 'appointment' in name %}on{% endif %}" href="{% url 'appointment_list' %}">Appointments</a>
-    {% if role != 'nurse' %}<a class="nav {% if 'lab' in name %}on{% endif %}" href="{% url 'lab_queue' %}">Laboratory</a>{% endif %}
+    <a class="nav {% if name == 'home' %}on{% endif %}" href="{% url 'home' %}" aria-label="Dashboard">{% include 'hms/_icon.html' with i='grid' %}</a>
+    <a class="nav {% if 'patient' in name %}on{% endif %}" href="{% url 'patient_list' %}" aria-label="Patients">{% include 'hms/_icon.html' with i='users' %}</a>
+    <a class="nav {% if 'appointment' in name %}on{% endif %}" href="{% url 'appointment_list' %}" aria-label="Appointments">{% include 'hms/_icon.html' with i='calendar' %}</a>
+    {% if role != 'nurse' %}<a class="nav {% if 'lab' in name %}on{% endif %}" href="{% url 'lab_queue' %}" aria-label="Laboratory">{% include 'hms/_icon.html' with i='flask' %}</a>{% endif %}
     {% if role == 'admin' or role == 'nurse' %}
-      <a class="nav {% if name == 'scheduling' %}on{% endif %}" href="{% url 'scheduling' %}">Scheduling</a>
-      <a class="nav {% if 'invoice' in name %}on{% endif %}" href="{% url 'invoice_list' %}">Billing</a>
-      <a class="nav {% if name == 'pharmacy' or name == 'stock_new' %}on{% endif %}" href="{% url 'pharmacy' %}">Pharmacy</a>
-      <a class="nav {% if name == 'triage' %}on{% endif %}" href="{% url 'triage' %}">Triage assistant</a>
+      <a class="nav {% if name == 'scheduling' %}on{% endif %}" href="{% url 'scheduling' %}" aria-label="Scheduling">{% include 'hms/_icon.html' with i='clock' %}</a>
+      <a class="nav {% if 'invoice' in name %}on{% endif %}" href="{% url 'invoice_list' %}" aria-label="Billing">{% include 'hms/_icon.html' with i='wallet' %}</a>
+      <a class="nav {% if name == 'pharmacy' or name == 'stock_new' %}on{% endif %}" href="{% url 'pharmacy' %}" aria-label="Pharmacy">{% include 'hms/_icon.html' with i='pill' %}</a>
+      <a class="nav {% if name == 'triage' %}on{% endif %}" href="{% url 'triage' %}" aria-label="Triage assistant">{% include 'hms/_icon.html' with i='chat' %}</a>
     {% endif %}
-    {% if role == 'admin' %}<a class="nav {% if name == 'audit' %}on{% endif %}" href="{% url 'audit' %}">Audit log</a>{% endif %}
+    {% if role == 'admin' %}<a class="nav {% if name == 'audit' %}on{% endif %}" href="{% url 'audit' %}" aria-label="Audit log">{% include 'hms/_icon.html' with i='doc' %}</a>{% endif %}
   {% endif %}
-  <div class="who">{{ request.user.get_full_name|default:request.user.username }}<br>{{ role|capfirst }}
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form></div>
+  <div class="rail-foot">
+    {% if request.user.is_staff %}<a class="nav plain" href="{% url 'admin:index' %}" aria-label="Admin settings">{% include 'hms/_icon.html' with i='settings' %}</a>{% endif %}
+    <span class="me" title="{{ request.user.get_full_name|default:request.user.username }} · {{ role|capfirst }}">{% if request.user.first_name %}{{ request.user.first_name|first }}{{ request.user.last_name|first }}{% else %}{{ request.user.username|first|upper }}{% endif %}</span>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="nav plain" aria-label="Sign out">{% include 'hms/_icon.html' with i='logout' %}</button></form>
+  </div>
 </nav>
+{% block panel %}{% endblock %}
+</aside>
 <main>
   {% for m in messages %}<div class="note {{ m.tags }}">{{ m }}</div>{% endfor %}
   {% block content %}{% endblock %}

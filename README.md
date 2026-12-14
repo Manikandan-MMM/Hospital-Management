@@ -14,7 +14,7 @@ A Django web app that keeps patients, appointments, electronic health records, l
 | **Billing & insurance** | Itemised invoices, mark paid, printable; insurer, policy number and claim status/amount tracked per invoice. |
 | **Pharmacy & inventory** | Medicines with batch-level stock, low-stock and 30-day expiry alerts; dispensing from the prescription queue deducts first-expiring stock and adds the charge to the patient's open invoice. |
 | **Smart scheduling** | Per-appointment no-show prediction from attendance history and booking lead time; waitlist per department; cancelled future slots auto-backfilled from the waitlist; 7-day doctor load vs expected attendance with suggestions. |
-| **Operations dashboard** | KPI cards, 14-day visit chart, department load, pharmacy stock health, no-show watch, billing, CSV export. |
+| **Operations dashboard** | Schedule calendar with a day picker and that day's patient list, peak activity hours, patient and no-show KPIs, 14-day / 12-month visit chart, slot-usage gauge, appointments with payment status, lab, department load, pharmacy stock, billing, CSV export. |
 | **Patient portal** | Patients log in to see their own appointments, prescriptions, resulted labs and bills, with **no clinician notes or diagnoses**. Staff create the login from the patient page. |
 | **Audit log** | Records who viewed or changed which patient (admin only). |
 | **AI summary** | Doctor/admin button on a patient: short bullet summary of the record. |
@@ -41,7 +41,7 @@ python manage.py runserver
 Needs Python 3.12+ (Django 6 requirement). In PowerShell:
 
 ```powershell
-git clone https://github.com/SudoNK/Hospital-Management.git
+git clone https://github.com/Manikandan-MMM/Hospital-Management.git
 cd Hospital-Management
 python -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -57,7 +57,7 @@ If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope CurrentUser Rem
 In Command Prompt (cmd):
 
 ```bat
-git clone https://github.com/SudoNK/Hospital-Management.git
+git clone https://github.com/Manikandan-MMM/Hospital-Management.git
 cd Hospital-Management
 python -m venv .venv
 .venv\Scripts\activate.bat
