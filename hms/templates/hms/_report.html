@@ -1,0 +1,1 @@
+{% if t.report %}<a class="pill" href="{% url 'lab_report' t.pk %}" target="_blank" rel="noopener">report</a>{% endif %}{% if t.pacs_url %} <a class="pill" href="{{ t.pacs_url }}" target="_blank" rel="noopener noreferrer">images</a>{% endif %}

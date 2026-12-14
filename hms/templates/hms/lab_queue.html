@@ -1,0 +1,12 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><h1>Laboratory</h1></div>
+<section><h2>Waiting</h2><table><tr><th>Ordered</th><th>Patient</th><th>Test</th><th>By</th><th>Sample</th><th></th></tr>
+{% for t in pending %}<tr><td class="mono">{{ t.ordered|date:"d M H:i" }}</td><td>{{ t.patient.name }}</td><td>{{ t.test_name }}{% if t.kind == 'radiology' %} <span class="pill">imaging</span>{% endif %}</td><td>{{ t.ordered_by }}</td>
+<td>{% if t.kind == 'radiology' %}<span class="sub">n/a</span>{% elif t.status == 'collected' %}<span class="mono">{{ t.sample_id }}</span><div class="sub">{{ t.collected_at|date:"d M H:i" }}</div>{% else %}<span class="pill warn">not collected</span>{% endif %}</td>
+<td>{% if request.user.profile.role == 'lab' %}{% if t.kind == 'lab' and t.status == 'ordered' %}<form method="post" style="display:inline" action="{% url 'lab_collect' t.pk %}">{% csrf_token %}<button class="btn sm ghost">Collect sample</button></form>{% else %}<a class="btn sm" href="{% url 'lab_result' t.pk %}">{% if t.kind == 'radiology' %}Upload report{% else %}Enter result{% endif %}</a>{% endif %}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="sub">Queue is clear.</td></tr>{% endfor %}</table></section>
+<section><h2>Recently resulted</h2><table><tr><th>Patient</th><th>Test</th><th>Result</th><th></th></tr>
+{% for t in recent %}<tr><td>{{ t.patient.name }}</td><td>{{ t.test_name }}</td><td class="mono">{{ t.result_value|floatformat:"-2" }} {{ t.unit }}</td>
+<td>{% include 'hms/_report.html' %} {% if t.flag %}<span class="pill bad">{{ t.flag }}</span>{% endif %}</td></tr>{% endfor %}</table></section>
+{% endblock %}

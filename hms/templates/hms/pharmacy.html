@@ -1,0 +1,22 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><div><h1>Pharmacy</h1><p class="sub">Stock, expiry and dispensing. Dispensing deducts the first-expiring batch and bills the patient.</p></div>
+<div><a class="btn ghost" href="{% url 'stock_new' 'medicine' %}">Add medicine</a> <a class="btn" href="{% url 'stock_new' 'batch' %}">Receive stock</a></div></div>
+<section><h2>Dispensing queue</h2><table><tr><th>Prescribed</th><th>Patient</th><th>Prescription</th><th>Dispense</th></tr>
+{% for rx in queue %}<tr><td class="mono">{{ rx.encounter.date|date:"d M H:i" }}</td>
+<td><a href="{% url 'patient_detail' rx.encounter.patient.pk %}">{{ rx.encounter.patient.name }}</a></td>
+<td>{{ rx.medicine }}<div class="sub">{{ rx.dosage }} · {{ rx.duration }}</div></td>
+<td><form method="post" action="{% url 'dispense' rx.pk %}" class="inline">{% csrf_token %}
+  <select name="medicine" required aria-label="Medicine"><option value="">— pick stock item —</option>{% for m in meds %}<option value="{{ m.pk }}" {% if rx.match == m %}selected{% endif %}>{{ m.name }} ({{ m.qty }})</option>{% endfor %}</select>
+  <input name="qty" type="number" min="1" required placeholder="qty" style="width:5rem" aria-label="Quantity"><button class="btn sm">Dispense</button></form></td></tr>
+{% empty %}<tr><td colspan="4" class="sub">Nothing to dispense.</td></tr>{% endfor %}</table></section>
+<section><h2>Stock</h2><table><tr><th>Medicine</th><th class="num">Usable stock</th><th class="num">Reorder at</th><th class="num">Unit price</th><th>Alerts</th><th></th></tr>
+{% for m in meds %}<tr><td>{{ m.name }}</td><td class="num">{{ m.qty }} {{ m.unit }}</td><td class="num">{{ m.reorder_level }}</td><td class="num">₹{{ m.price }}</td>
+<td>{% if m.low %}<span class="pill warn">low stock</span>{% endif %} {% if m.expiring %}<span class="pill bad">expiring</span>{% endif %}{% if not m.low and not m.expiring %}<span class="pill ok">ok</span>{% endif %}</td>
+<td><a class="btn sm ghost" href="{% url 'stock_new' 'batch' %}?medicine={{ m.pk }}">Receive</a></td></tr>
+{% empty %}<tr><td colspan="6" class="sub">No medicines yet.</td></tr>{% endfor %}</table></section>
+<section><h2>Expired or expiring within 30 days</h2><table><tr><th>Medicine</th><th>Batch</th><th class="num">Qty</th><th>Expiry</th></tr>
+{% for b in expiring %}<tr><td>{{ b.medicine }}</td><td class="mono">{{ b.batch_no }}</td><td class="num">{{ b.quantity }}</td>
+<td><span class="pill {% if b.expiry < today %}bad{% else %}warn{% endif %}">{% if b.expiry < today %}expired {% endif %}{{ b.expiry|date:"d M Y" }}</span></td></tr>
+{% empty %}<tr><td colspan="4" class="sub">No batches near expiry.</td></tr>{% endfor %}</table></section>
+{% endblock %}

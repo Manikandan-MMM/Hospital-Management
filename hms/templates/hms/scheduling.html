@@ -1,0 +1,15 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><div><h1>Smart scheduling</h1><p class="sub">Next 7 days. Expected attendance = bookings minus predicted no-shows. Cancelled future slots are refilled from the waitlist automatically.</p></div></div>
+<section><h2>Doctor load</h2><table><tr><th>Doctor</th><th>Department</th><th class="num">Slots</th><th class="num">Booked</th><th class="num">Expected</th><th class="num">Likely no-shows</th><th class="num">Utilisation</th><th class="num">Waitlist</th><th>Suggestion</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.doc }}</td><td>{{ r.doc.department }}</td><td class="num">{{ r.cap }}</td><td class="num">{{ r.booked }}</td><td class="num">{{ r.expected }}</td><td class="num">{{ r.noshow }}</td><td class="num">{{ r.util }}%</td><td class="num">{{ r.waiting }}</td>
+<td><span class="pill {{ r.tone }}">{{ r.advice }}</span></td>
+<td>{% if r.waiting and r.free %}<form method="post" action="{% url 'waitlist_fill' r.doc.pk %}">{% csrf_token %}<button class="btn sm">Fill from waitlist</button></form>{% endif %}</td></tr>{% endfor %}</table></section>
+<div class="cols"><section><h2>Waitlist</h2><table><tr><th>Since</th><th>Patient</th><th>Department</th><th>Note</th><th></th></tr>
+{% for w in waitlist %}<tr><td class="mono">{{ w.created|date:"d M H:i" }}</td><td><a href="{% url 'patient_detail' w.patient.pk %}">{{ w.patient.name }}</a></td><td>{{ w.department }}</td><td>{{ w.note }}</td>
+<td><form method="post" action="{% url 'waitlist_remove' w.pk %}">{% csrf_token %}<button class="btn sm ghost">Remove</button></form></td></tr>
+{% empty %}<tr><td colspan="5" class="sub">Nobody waiting.</td></tr>{% endfor %}</table></section>
+<section><h2>Add to waitlist</h2><form method="post" class="stack">{% csrf_token %}
+{% for f in form %}<div><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}<div class="err">{{ f.errors|join:' ' }}</div></div>{% endfor %}
+<div><button class="btn">Add</button></div></form></section></div>
+{% endblock %}

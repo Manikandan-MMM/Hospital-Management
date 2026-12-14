@@ -1,0 +1,36 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Caduceus{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'hms/app.css' %}"></head>
+<body class="{% block bodyclass %}{% endblock %}">
+{% block body %}
+{% with role=request.user.profile.role|default:'admin' name=request.resolver_match.url_name %}
+<nav class="rail">
+  <a class="brand" href="{% url 'home' %}">{% include 'hms/_icon.html' with i='pulse' %}<span>Cadu<i>ceus</i></span></a>
+  {% if role == 'patient' %}
+    <a class="nav on" href="{% url 'portal' %}">My health</a>
+  {% else %}
+    <a class="nav {% if name == 'home' %}on{% endif %}" href="{% url 'home' %}">Today</a>
+    <a class="nav {% if 'patient' in name %}on{% endif %}" href="{% url 'patient_list' %}">Patients</a>
+    <a class="nav {% if 'appointment' in name %}on{% endif %}" href="{% url 'appointment_list' %}">Appointments</a>
+    {% if role != 'nurse' %}<a class="nav {% if 'lab' in name %}on{% endif %}" href="{% url 'lab_queue' %}">Laboratory</a>{% endif %}
+    {% if role == 'admin' or role == 'nurse' %}
+      <a class="nav {% if name == 'scheduling' %}on{% endif %}" href="{% url 'scheduling' %}">Scheduling</a>
+      <a class="nav {% if 'invoice' in name %}on{% endif %}" href="{% url 'invoice_list' %}">Billing</a>
+      <a class="nav {% if name == 'pharmacy' or name == 'stock_new' %}on{% endif %}" href="{% url 'pharmacy' %}">Pharmacy</a>
+      <a class="nav {% if name == 'triage' %}on{% endif %}" href="{% url 'triage' %}">Triage assistant</a>
+    {% endif %}
+    {% if role == 'admin' %}<a class="nav {% if name == 'audit' %}on{% endif %}" href="{% url 'audit' %}">Audit log</a>{% endif %}
+  {% endif %}
+  <div class="who">{{ request.user.get_full_name|default:request.user.username }}<br>{{ role|capfirst }}
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form></div>
+</nav>
+<main>
+  {% for m in messages %}<div class="note {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{% endwith %}
+{% endblock %}
+</body></html>

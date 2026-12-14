@@ -1,0 +1,12 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><div><h1>Hello, {{ p.name }}</h1><p class="sub"><span class="mono">{{ p.mrn }}</span> · your records at a glance</p></div></div>
+<section><h2>Upcoming appointments</h2><table><tr><th>When</th><th>Doctor</th><th>Status</th></tr>
+{% for a in appts %}<tr><td class="mono">{{ a.date|date:"d M Y" }} {{ a.time|time:"H:i" }}</td><td>{{ a.doctor }}</td><td>{{ a.get_status_display }}</td></tr>{% empty %}<tr><td colspan="3" class="sub">None.</td></tr>{% endfor %}</table></section>
+<section><h2>Prescriptions</h2><table><tr><th>Medicine</th><th>Dosage</th><th>Duration</th></tr>
+{% for i in rx %}<tr><td>{{ i.medicine }}</td><td>{{ i.dosage }}</td><td>{{ i.duration }}</td></tr>{% empty %}<tr><td colspan="3" class="sub">None.</td></tr>{% endfor %}</table></section>
+<section><h2>Lab results</h2><table><tr><th>Test</th><th>Result</th><th></th></tr>
+{% for t in labs %}<tr><td>{{ t.test_name }} {% include 'hms/_report.html' %}</td><td class="mono">{{ t.result_value|floatformat:"-2" }} {{ t.unit }}</td><td>{% if t.flag %}<span class="pill bad">{{ t.flag }}</span>{% else %}<span class="pill ok">normal</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="3" class="sub">None.</td></tr>{% endfor %}</table></section>
+<section><h2>Bills</h2><table><tr><th>#</th><th>Date</th><th class="num">Total</th><th></th></tr>
+{% for i in invoices %}<tr><td class="mono">{{ i.pk }}</td><td>{{ i.created|date:"d M Y" }}</td><td class="num">₹{{ i.total }}</td><td>{% if i.paid %}Paid{% else %}<span class="pill warn">Unpaid</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="sub">None.</td></tr>{% endfor %}</table></section>
+{% endblock %}

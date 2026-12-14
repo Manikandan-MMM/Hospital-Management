@@ -1,0 +1,57 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+{% with role=request.user.profile.role|default:'admin' %}
+<div class="head"><div><h1>Today</h1><p class="sub">Hospital operations · {{ today|date:"D j M Y" }} · updated {{ now|time:"H:i:s" }}</p></div>
+<div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+  <span class="status"><span class="dot" {% if not ai_on %}style="background:var(--red)"{% endif %}></span>{% if ai_on %}AI assistant online{% else %}AI assistant offline (no key){% endif %}</span>
+  <a class="btn ghost" href="{% url 'home' %}">{% include 'hms/_icon.html' with i='refresh' %}Refresh</a>
+  <a class="btn" href="?format=csv">{% include 'hms/_icon.html' with i='download' %}Export CSV</a></div></div>
+
+<div class="grid">
+  <div class="card"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='calendar' %}</span><h2>Appointments</h2></div>
+    <div class="big">{{ appts|length }}</div><div class="foot">{{ done_today }} completed today</div></div>
+  <div class="card"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='users' %}</span><h2>Patients</h2></div>
+    <div class="big">{{ n_patients }}</div><div class="foot">{{ new_patients }} registered this week</div></div>
+  <div class="card"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='flask' %}</span><h2>Lab &amp; radiology</h2></div>
+    <div class="big">{{ pending_labs }}</div><div class="foot"><span>{{ labs_ordered }} awaiting sample · {{ labs_collected }} in analysis</span>{% if radiology %}<span class="pill">{{ radiology }} imaging</span>{% endif %}</div></div>
+  <div class="card"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='alert' %}</span><h2>Expected no-shows</h2></div>
+    <div class="big">{{ expected_noshow }}</div><div class="foot"><span>predicted from attendance</span>{% if waiting %}<span class="pill warn">▲ {{ waiting }} waitlisted</span>{% endif %}</div></div>
+</div>
+
+<div class="grid">
+  <div class="card span2"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='chart' %}</span><h2>Visit activity</h2><span class="tag">last 14 days</span></div>
+    <div><span class="big" style="font-size:1.9rem">{{ n_window }}</span> <span class="sub">appointments in the window, 1 day per column</span></div>
+    <div class="chart" role="img" aria-label="Appointments per day, last 14 days">
+      <div class="yax"><span>{{ peak }}</span><span>{{ mid }}</span><span>0</span></div>
+      <div class="plot">{% for b in bars %}<div class="bar{% if forloop.last %} now{% endif %}" style="height:{{ b.h }}%" title="{{ b.d|date:'D j M' }}: {{ b.n }} appointment{{ b.n|pluralize }}"></div>{% endfor %}</div>
+      <div class="xax">{% for b in bars %}{% if forloop.first or forloop.counter == 7 or forloop.last %}<span>{{ b.d|date:"d M" }}</span>{% endif %}{% endfor %}</div>
+    </div>
+    <details class="sub" style="margin-top:.75rem"><summary>Table view</summary><table>{% for b in bars %}<tr><td class="mono">{{ b.d|date:"D d M" }}</td><td class="num">{{ b.n }}</td></tr>{% endfor %}</table></details>
+  </div>
+  <div class="card"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='layers' %}</span><h2>Load by department</h2><span class="tag">next 7 days</span></div>
+    <div class="hbars">{% for d in load %}<span class="lbl" title="{{ d.doctor__department__name }}">{{ d.doctor__department__name }}</span><span class="track"><span class="fill" style="width:calc({{ d.pct }}% - 2.5rem)"></span>{{ d.n }}</span>{% empty %}<span class="sub">No bookings ahead.</span>{% endfor %}</div></div>
+  {% if meds is not None %}
+  <div class="card"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='pill' %}</span><h2>Pharmacy stock</h2></div>
+    <div><span class="big" style="font-size:1.9rem">{{ healthy_pct }}%</span> <span class="sub">{{ healthy }} of {{ meds }} healthy</span></div>
+    <div class="meter"><span style="width:{{ healthy_pct }}%"></span></div>
+    <div class="legend"><div><b>{{ healthy }}</b><span><i></i>Healthy</span></div><div><b>{{ n_low }}</b><span><i class="w"></i>Low stock</span></div><div><b>{{ n_expiring }}</b><span><i class="b"></i>Expiring</span></div></div>
+    {% if reorder %}<div class="kicker">Needs reorder</div><div class="rowlist">{% for m in reorder %}<div><span>{{ m.name }}</span><span class="r">{{ m.qty }} left<br><a class="btn sm ghost" href="{% url 'stock_new' 'batch' %}?medicine={{ m.pk }}">Receive stock…</a></span></div>{% endfor %}</div>{% endif %}
+    {% if expiring %}<div class="kicker">Expiring ≤ 30 days</div><div class="rowlist">{% for b in expiring %}<div><span>{{ b.medicine }}</span><span class="r"><span class="pill {% if b.expiry < today %}bad{% else %}warn{% endif %}">{{ b.expiry|date:"d M" }} · {{ b.quantity }}</span></span></div>{% endfor %}</div>{% endif %}
+  </div>
+  {% else %}
+  <div class="card">{% include 'hms/_risk.html' %}</div>
+  {% endif %}
+</div>
+
+<div class="grid">
+  <div class="card {% if meds is not None %}span3{% else %}span4{% endif %}"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='calendar' %}</span><h2>Schedule</h2><span class="tag">{{ today|date:"j M" }}</span></div>
+    {% include 'hms/_appts.html' with appts=appts %}</div>
+  {% if meds is not None %}<div class="side">
+    <div class="card">{% include 'hms/_risk.html' %}</div>
+    <div class="card"><div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='wallet' %}</span><h2>Billing</h2></div>
+      <div class="big" style="font-size:1.9rem">₹{{ revenue }}</div><div class="foot">collected today</div>
+      <div class="rowlist" style="margin-top:.75rem"><div><a href="{% url 'invoice_list' %}">Unpaid invoices</a><span class="r">{{ unpaid }}</span></div><div><span>Open insurance claims</span><span class="r">{{ open_claims }}</span></div></div></div>
+  </div>{% endif %}
+</div>
+{% endwith %}
+{% endblock %}

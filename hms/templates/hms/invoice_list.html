@@ -1,0 +1,9 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><h1>Billing</h1><a class="btn" href="{% url 'invoice_new' %}">New invoice</a></div>
+<table><tr><th>#</th><th>Patient</th><th>Date</th><th class="num">Total</th><th>Status</th><th>Insurance claim</th></tr>
+{% for i in invoices %}<tr><td class="mono"><a href="{% url 'invoice_detail' i.pk %}">{{ i.pk }}</a></td><td>{{ i.patient.name }}</td><td>{{ i.created|date:"d M Y" }}</td>
+<td class="num">₹{{ i.total }}</td><td><span class="pill {% if i.paid %}ok{% else %}warn{% endif %}">{% if i.paid %}Paid{% else %}Unpaid{% endif %}</span></td>
+<td>{% if i.claim_status != 'none' %}<span class="pill {% if i.claim_status == 'rejected' %}bad{% elif i.claim_status == 'settled' or i.claim_status == 'approved' %}ok{% else %}warn{% endif %}">{{ i.get_claim_status_display }}</span> <span class="sub">{{ i.insurer }}</span>{% else %}<span class="sub">—</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="sub">No invoices.</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><h1>{{ title }}</h1></div>
+<form method="post" class="stack" enctype="multipart/form-data">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% for f in form %}<div><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+    {% if f.help_text %}<div class="helptext">{{ f.help_text }}</div>{% endif %}<div class="err">{{ f.errors|join:' ' }}</div></div>{% endfor %}
+  {% if formset %}{{ formset.management_form }}<h3>Lines</h3>
+    {% for fm in formset %}<div class="fs-row">{% for f in fm.visible_fields %}<div><label>{{ f.label }}</label>{{ f }}<div class="err">{{ f.errors|join:' ' }}</div></div>{% endfor %}</div>{% endfor %}{% endif %}
+  <div><button class="btn">Save</button> <a class="btn ghost" href="javascript:history.back()">Cancel</a></div>
+</form>
+{% endblock %}

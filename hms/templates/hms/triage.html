@@ -1,0 +1,13 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><div><h1>Triage assistant</h1><p class="sub">Suggests a department, urgency and safe interim steps from described symptoms. It does not diagnose.</p></div></div>
+<form method="post" class="stack">{% csrf_token %}
+<div><label>Patient age</label><input name="age" type="number" min="0" max="120" required></div>
+<div><label>Symptoms</label><textarea name="symptoms" rows="4" required placeholder="e.g. chest tightness for two days, worse when climbing stairs"></textarea></div>
+<div><button class="btn">Suggest routing</button></div></form>
+{% if error %}<div class="alert" style="margin-top:1.5rem;max-width:560px">{{ error }}</div>{% endif %}
+{% if result %}<div class="ai" style="margin-top:1.5rem;max-width:560px"><b>{{ result.department }}</b> · urgency: <span class="pill {% if result.urgency == 'urgent' %}bad{% elif result.urgency == 'soon' %}warn{% else %}ok{% endif %}">{{ result.urgency }}</span>
+<br>{{ result.rationale }}
+{% if result.mitigation %}<h3 style="margin-top:1rem">While waiting to be seen</h3><ul>{% for m in result.mitigation %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+{% if result.red_flags %}<h3 style="color:var(--red)">Go to emergency now if</h3><ul>{% for m in result.red_flags %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}<small>{{ disclaimer }}</small></div>{% endif %}
+{% endblock %}

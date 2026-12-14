@@ -1,0 +1,14 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><div><h1>Invoice {{ inv.pk }}</h1><p class="sub">{{ inv.patient.name }} · {{ inv.created|date:"j M Y" }}</p></div>
+<div class="noprint"><button class="btn ghost" onclick="print()">Print</button>
+{% if not inv.paid %}<form method="post" style="display:inline">{% csrf_token %}<button class="btn">Mark paid</button></form>{% endif %}</div></div>
+<table><tr><th>Item</th><th class="num">Amount</th></tr>
+{% for i in inv.items.all %}<tr><td>{{ i.description }}</td><td class="num">₹{{ i.amount }}</td></tr>{% endfor %}
+<tr><td><b>Total</b></td><td class="num"><b>₹{{ inv.total }}</b></td></tr></table>
+<section class="noprint" style="margin-top:2rem"><h2>Insurance claim</h2>
+<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="claim" value="1">
+{% for f in claim %}<div><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}<div class="err">{{ f.errors|join:' ' }}</div></div>{% endfor %}
+<div><button class="btn ghost">Save claim</button></div></form></section>
+<p>{% if inv.insurer %}Insurer: {{ inv.insurer }} {{ inv.policy_no }} · claim {{ inv.get_claim_status_display|lower }}{% if inv.claim_amount %} ₹{{ inv.claim_amount }}{% endif %}<br>{% endif %}{% if inv.paid %}<span class="pill ok">Paid</span>{% else %}<span class="pill warn">Unpaid</span>{% endif %}</p>
+{% endblock %}

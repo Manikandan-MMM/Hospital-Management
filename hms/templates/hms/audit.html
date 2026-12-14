@@ -1,0 +1,6 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><h1>Audit log</h1><p class="sub">Latest 200 actions.</p></div>
+<table><tr><th>Time</th><th>User</th><th>Action</th></tr>
+{% for l in logs %}<tr><td class="mono">{{ l.time|date:"d M H:i:s" }}</td><td>{{ l.user }}</td><td>{{ l.action }}</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'hms/base.html' %}
+{% block bodyclass %}bare{% endblock %}
+{% block body %}
+<div class="login">
+  <aside><h1>Cadu<i>ceus</i></h1><p>Records, appointments, results, pharmacy and billing for one hospital, in one place.</p></aside>
+  <div class="f"><form method="post" class="stack">{% csrf_token %}
+    <h2>Sign in</h2>
+    {% if form.errors %}<div class="alert">Wrong username or password.</div>{% endif %}
+    <div><label for="id_username">Username</label>{{ form.username }}</div>
+    <div><label for="id_password">Password</label>{{ form.password }}</div>
+    <button class="btn">Sign in</button></form></div>
+</div>
+{% endblock %}

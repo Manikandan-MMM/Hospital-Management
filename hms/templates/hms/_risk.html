@@ -1,0 +1,3 @@
+<div class="card-h"><span class="ico">{% include 'hms/_icon.html' with i='alert' %}</span><h2>No-show watch</h2><span class="tag">today</span></div>
+<div class="rowlist">{% for a in at_risk %}<div><span><span class="mono">{{ a.time|time:"H:i" }}</span> {{ a.patient.name }}</span><span class="pill {% if a.risk >= .5 %}bad{% else %}warn{% endif %}">{% widthratio a.risk 1 100 %}%</span></div>{% empty %}<div class="sub">No high-risk bookings today.</div>{% endfor %}</div>
+{% if role == 'admin' or role == 'nurse' %}<div class="foot"><a href="{% url 'scheduling' %}">Balance &amp; backfill →</a></div>{% endif %}

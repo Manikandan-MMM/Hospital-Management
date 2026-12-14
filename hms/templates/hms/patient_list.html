@@ -1,0 +1,11 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><h1>Patients</h1>
+{% if request.user.profile.role != 'lab' %}<a class="btn" href="{% url 'patient_new' %}">Register patient</a>{% endif %}</div>
+<form class="search" method="get"><input name="q" value="{{ q }}" placeholder="Name, patient ID or phone"><button class="btn ghost">Search</button></form>
+<table><tr><th>ID</th><th>Name</th><th>Age</th><th>Phone</th><th>Allergies</th></tr>
+{% for p in patients %}<tr><td class="mono">{{ p.mrn }}</td><td><a href="{% url 'patient_detail' p.pk %}">{{ p.name }}</a></td>
+<td>{{ p.age }} · {{ p.gender }}</td><td class="mono">{{ p.phone }}</td>
+<td>{% if p.allergies %}<span class="pill bad">{{ p.allergies|truncatechars:30 }}</span>{% else %}<span class="sub">—</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="sub">No patients found.</td></tr>{% endfor %}</table>
+{% endblock %}

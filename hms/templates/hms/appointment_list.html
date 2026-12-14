@@ -1,0 +1,6 @@
+{% extends 'hms/base.html' %}
+{% block content %}
+<div class="head"><h1>Appointments</h1>
+{% if request.user.profile.role == 'admin' or request.user.profile.role == 'nurse' %}<a class="btn" href="{% url 'appointment_new' %}">Book appointment</a>{% endif %}</div>
+{% include 'hms/_appts.html' %}
+{% endblock %}
